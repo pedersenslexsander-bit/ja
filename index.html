@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chaos Core</title>
+<style>
+:root{
+  --bg:#05060a;--panel:#0c1020;--line:rgba(255,255,255,.12);
+  --text:#f7f8ff;--muted:#9aa2b7;--a:#7c4dff;--b:#00e5ff;--danger:#ff3d6e;--good:#66ff9a;--gold:#ffd166
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;font-family:Inter,Arial,sans-serif;background:
+radial-gradient(circle at 15% 10%,rgba(124,77,255,.18),transparent 26%),
+radial-gradient(circle at 85% 90%,rgba(0,229,255,.13),transparent 25%),var(--bg);color:var(--text)}
+body{padding:14px;overflow:hidden}
+.app{max-width:1280px;margin:auto;height:calc(100vh - 28px);display:grid;grid-template-columns:1fr 320px;gap:14px}
+.card{background:rgba(9,12,24,.86);border:1px solid var(--line);border-radius:22px;backdrop-filter:blur(16px);box-shadow:0 25px 80px rgba(0,0,0,.45)}
+.game-card{display:flex;flex-direction:column;padding:14px;min-height:0}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.logo{font-weight:1000;letter-spacing:.08em;font-size:20px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{font-size:12px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.stat b{font-size:15px;margin-left:5px}
+.stage{position:relative;flex:1;min-height:420px;border-radius:16px;overflow:hidden;background:
+linear-gradient(90deg,rgba(255,255,255,.028) 1px,transparent 1px),
+linear-gradient(rgba(255,255,255,.028) 1px,transparent 1px),#060812;background-size:32px 32px}
+canvas{width:100%;height:100%;display:block}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;background:rgba(3,4,10,.76);backdrop-filter:blur(7px);z-index:6;text-align:center;padding:24px}
+.overlay.hidden{display:none}
+.overlay h1{font-size:clamp(44px,8vw,92px);line-height:.88;margin:0 0 14px;letter-spacing:-.06em}
+.overlay p{max-width:620px;color:var(--muted);line-height:1.6}
+button{border:0;border-radius:13px;padding:13px 17px;font-weight:900;color:#fff;background:linear-gradient(135deg,var(--a),var(--b));cursor:pointer;box-shadow:0 10px 28px rgba(124,77,255,.25)}
+button:hover{transform:translateY(-1px)}
+button.secondary{background:rgba(255,255,255,.07);border:1px solid var(--line);box-shadow:none}
+.side{padding:14px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.box{padding:13px;border:1px solid var(--line);border-radius:15px;background:rgba(255,255,255,.035)}
+.box h3{margin:0 0 8px;font-size:15px}
+.progress{height:9px;background:rgba(255,255,255,.08);border-radius:999px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--a),var(--b))}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#dfe4f5;padding:5px 0}
+.shop{display:grid;gap:8px}
+.shop button{display:flex;justify-content:space-between;align-items:center;padding:11px 12px;font-size:12px}
+.shop button small{opacity:.8}
+.power-list{display:flex;gap:7px;flex-wrap:wrap}
+.badge{padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);font-size:11px}
+.mobile{display:none;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.mobile button{padding:13px;background:rgba(255,255,255,.07);border:1px solid var(--line);box-shadow:none}
+.toast{position:fixed;left:50%;top:24px;transform:translateX(-50%) translateY(-30px);opacity:0;z-index:20;background:#101425;border:1px solid var(--line);border-radius:999px;padding:11px 16px;transition:.25s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(max-width:950px){
+  body{overflow:auto}.app{height:auto;grid-template-columns:1fr}.side{order:-1;max-height:none}.stage{height:66vh}.mobile{display:grid}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="card game-card">
+    <div class="top">
+      <div class="logo">CHAOS CORE</div>
+      <div class="stats">
+        <div class="stat">Score <b id="score">0</b></div>
+        <div class="stat">Coins <b id="coins">0</b></div>
+        <div class="stat">Wave <b id="wave">1</b></div>
+        <div class="stat">HP <b id="hp">100</b></div>
+        <div class="stat">Boss <b id="bossTxt">-</b></div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <canvas id="game"></canvas>
+      <div class="overlay" id="overlay">
+        <div>
+          <h1>CHAOS CORE</h1>
+          <p>Overlev bølger, skyt fiender, samle powerups, oppgrader våpen, slå bosser og jag highscore. WASD eller piltaster for å bevege deg. Mus eller trykk for å skyte.</p>
+          <button id="startBtn">START</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="mobile">
+      <span></span><button data-key="ArrowUp">▲</button><span></span>
+      <button data-key="ArrowLeft">◀</button><button id="shootMobile">FIRE</button><button data-key="ArrowRight">▶</button>
+      <span></span><button data-key="ArrowDown">▼</button><span></span>
+    </div>
+  </section>
+
+  <aside class="card side">
+    <div class="box">
+      <h3>Highscore</h3>
+      <div class="row"><span>Beste</span><b id="high">0</b></div>
+      <div class="row"><span>Combo</span><b id="combo">x1</b></div>
+    </div>
+
+    <div class="box">
+      <h3>Mission</h3>
+      <div class="row"><span id="missionText">Samle 10 coins</span><b id="missionCount">0/10</b></div>
+      <div class="progress"><span id="missionBar"></span></div>
+    </div>
+
+    <div class="box">
+      <h3>Powerups</h3>
+      <div class="power-list" id="powerList"><span class="badge">Ingen aktive</span></div>
+    </div>
+
+    <div class="box">
+      <h3>Oppgraderinger</h3>
+      <div class="shop">
+        <button data-buy="damage"><span>Skade +5</span><small>50 coins</small></button>
+        <button data-buy="firerate"><span>Raskere skudd</span><small>75 coins</small></button>
+        <button data-buy="speed"><span>Fart +10%</span><small>60 coins</small></button>
+        <button data-buy="maxhp"><span>Maks HP +20</span><small>90 coins</small></button>
+        <button data-buy="multishot"><span>Multishot</span><small>150 coins</small></button>
+      </div>
+    </div>
+
+    <div class="box">
+      <h3>Kontroller</h3>
+      <div class="row"><span>Pause</span><b>P</b></div>
+      <div class="row"><span>Dash</span><b>Space</b></div>
+      <div class="row"><span>Bomb</span><b>B</b></div>
+      <button class="secondary" id="soundBtn" style="width:100%;margin-top:8px">LYD: PÅ</button>
+    </div>
+  </aside>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const c=document.getElementById("game"),x=c.getContext("2d");
+const overlay=document.getElementById("overlay"),toastEl=document.getElementById("toast");
+let W=0,H=0,dpr=1,last=0,running=false,paused=false,soundOn=true;
+let keys={},mouse={x:0,y:0,down:false};
+let player,bullets,enemies,particles,powerups,enemyBullets;
+let score=0,coins=0,wave=1,combo=1,spawnTimer=0,waveKills=0,boss=null,bombs=2;
+let mission={type:"coins",goal:10,count:0,text:"Samle 10 coins"};
+let upgrades={damage:0,firerate:0,speed:0,maxhp:0,multishot:0};
+let active={rapid:0,shield:0,magnet:0,freeze:0};
+
+function resize(){
+ const r=c.getBoundingClientRect();dpr=devicePixelRatio||1;c.width=r.width*dpr;c.height=r.height*dpr;
+ x.setTransform(dpr,0,0,dpr,0,0);W=r.width;H=r.height;
+}
+addEventListener("resize",resize);
+
+function toast(t){toastEl.textContent=t;toastEl.classList.add("show");setTimeout(()=>toastEl.classList.remove("show"),1600)}
+function beep(freq=440,dur=.08){
+ if(!soundOn)return;
+ const ac=new (window.AudioContext||window.webkitAudioContext)(),o=ac.createOscillator(),g=ac.createGain();
+ o.frequency.value=freq;o.connect(g);g.connect(ac.destination);g.gain.value=.035;o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+dur);o.stop(ac.currentTime+dur)
+}
+function reset(){
+ score=0;coins=0;wave=1;combo=1;spawnTimer=0;waveKills=0;boss=null;bombs=2;
+ upgrades={damage:0,firerate:0,speed:0,maxhp:0,multishot:0};active={rapid:0,shield:0,magnet:0,freeze:0};
+ player={x:W/2,y:H/2,r:15,hp:100,maxhp:100,vx:0,vy:0,lastShot:0,dash:0,inv:1.5};
+ bullets=[];enemies=[];particles=[];powerups=[];enemyBullets=[];
+ mission={type:"coins",goal:10,count:0,text:"Samle 10 coins"};updateUI()
+}
+function start(){resize();reset();running=true;paused=false;overlay.classList.add("hidden");last=performance.now();requestAnimationFrame(loop)}
+document.getElementById("startBtn").onclick=start;
+
+addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key.toLowerCase()==="p"&&running){paused=!paused;toast(paused?"PAUSE":"FORTSETT")}
+ if(e.code==="Space")dash();
+ if(e.key.toLowerCase()==="b")bomb();
+});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+c.addEventListener("pointermove",e=>{const r=c.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top});
+c.addEventListener("pointerdown",()=>mouse.down=true);addEventListener("pointerup",()=>mouse.down=false);
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key.toLowerCase();b.onpointerdown=()=>keys[k]=true;b.onpointerup=()=>keys[k]=false;b.onpointerleave=()=>keys[k]=false
+});
+document.getElementById("shootMobile").onpointerdown=()=>mouse.down=true;
+document.getElementById("shootMobile").onpointerup=()=>mouse.down=false;
+
+function rand(a,b){return Math.random()*(b-a)+a}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function burst(px,py,col,n=15){
+ for(let i=0;i<n;i++)particles.push({x:px,y:py,vx:rand(-170,170),vy:rand(-170,170),life:1,r:rand(1,4),col})
+}
+function spawnEnemy(){
+ const side=Math.floor(Math.random()*4);let ex,ey;
+ if(side===0){ex=-30;ey=rand(0,H)}if(side===1){ex=W+30;ey=rand(0,H)}
+ if(side===2){ex=rand(0,W);ey=-30}if(side===3){ex=rand(0,W);ey=H+30}
+ const type=Math.random()<.16?"tank":Math.random()<.25?"shooter":"normal";
+ const base=1+wave*.08;
+ enemies.push({x:ex,y:ey,r:type==="tank"?23:type==="shooter"?16:13,hp:type==="tank"?80*base:type==="shooter"?45*base:28*base,
+ speed:(type==="tank"?35:type==="shooter"?48:62)+wave*2,type,shot:rand(.4,1.5),value:type==="tank"?8:type==="shooter"?5:3})
+}
+function spawnBoss(){
+ boss={x:W/2,y:-80,r:55,hp:800+wave*150,maxhp:800+wave*150,shot:1.5,phase:0};toast("BOSS INCOMING");beep(120,.4)
+}
+function shoot(){
+ const now=performance.now()/1000,rate=active.rapid>0?.07:Math.max(.11,.28-upgrades.firerate*.025);
+ if(now-player.lastShot<rate)return;player.lastShot=now;
+ const dx=mouse.x-player.x,dy=mouse.y-player.y,m=Math.hypot(dx,dy)||1;
+ const angles=upgrades.multishot?[-.18,0,.18]:[0];
+ for(const a of angles){
+  const cs=Math.cos(a),sn=Math.sin(a),vx=(dx/m*cs-dy/m*sn)*520,vy=(dx/m*sn+dy/m*cs)*520;
+  bullets.push({x:player.x,y:player.y,vx,vy,r:4,damage:18+upgrades.damage*5})
+ }
+ beep(640,.04)
+}
+function dash(){
+ if(player.dash>0)return;player.dash=2.2;player.inv=.35;
+ const dx=(keys["arrowright"]||keys["d"]?1:0)-(keys["arrowleft"]||keys["a"]?1:0);
+ const dy=(keys["arrowdown"]||keys["s"]?1:0)-(keys["arrowup"]||keys["w"]?1:0);
+ const m=Math.hypot(dx,dy)||1;player.x+=dx/m*120;player.y+=dy/m*120;burst(player.x,player.y,"#00e5ff",25);beep(900,.1)
+}
+function bomb(){
+ if(bombs<=0)return toast("Ingen bomber");bombs--;enemies.forEach(e=>e.hp-=160);if(boss)boss.hp-=250;enemyBullets=[];burst(player.x,player.y,"#ffd166",70);toast("CHAOS BOMB");beep(90,.3)
+}
+function drop(xp,yp){
+ if(Math.random()<.2){
+  const types=["rapid","shield","magnet","freeze","heal"];
+  powerups.push({x:xp,y:yp,r:10,type:types[Math.floor(Math.random()*types.length)],life:12})
+ }
+}
+function hitPlayer(dmg){
+ if(player.inv>0||active.shield>0)return;
+ player.hp-=dmg;player.inv=1;combo=1;burst(player.x,player.y,"#ff3d6e",28);beep(160,.16);
+ if(player.hp<=0)gameOver()
+}
+function nextMission(){
+ const arr=[
+  {type:"coins",goal:15,text:"Samle 15 coins"},
+  {type:"kills",goal:20,text:"Slå 20 fiender"},
+  {type:"score",goal:3000,text:"Få 3000 score"}
+ ];
+ mission=arr[Math.floor(Math.random()*arr.length)];mission.count=0
+}
+function missionProgress(type,amount=1){
+ if(mission.type!==type)return;
+ mission.count+=amount;
+ if(mission.count>=mission.goal){coins+=100;score+=1000;toast("MISSION COMPLETE +100 COINS");nextMission()}
+}
+function updateUI(){
+ scoreEl.textContent=Math.floor(score);coinsEl.textContent=coins;waveEl.textContent=wave;hpEl.textContent=Math.max(0,Math.ceil(player?.hp||100));
+ comboEl.textContent="x"+combo;bossTxt.textContent=boss?Math.ceil(boss.hp):"-";
+ high.textContent=localStorage.getItem("chaosHigh")||0;
+ missionText.textContent=mission.text;missionCount.textContent=Math.floor(mission.count)+"/"+mission.goal;
+ missionBar.style.width=Math.min(100,mission.count/mission.goal*100)+"%";
+ const names=[];if(active.rapid>0)names.push("Rapid");if(active.shield>0)names.push("Shield");if(active.magnet>0)names.push("Magnet");if(active.freeze>0)names.push("Freeze");
+ powerList.innerHTML=names.length?names.map(n=>`<span class="badge">${n}</span>`).join(""):'<span class="badge">Ingen aktive</span>'
+}
+document.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>{
+ const type=b.dataset.buy,cost={damage:50,firerate:75,speed:60,maxhp:90,multishot:150}[type];
+ if(coins<cost)return toast("Ikke nok coins");
+ coins-=cost;
+ if(type==="maxhp"){upgrades.maxhp++;player.maxhp+=20;player.hp+=20}
+ else if(type==="multishot"){upgrades.multishot=1}
+ else upgrades[type]++;
+ toast("OPPGRADERT");beep(1100,.08);updateUI()
+});
+soundBtn.onclick=()=>{soundOn=!soundOn;soundBtn.textContent="LYD: "+(soundOn?"PÅ":"AV")};
+
+function update(dt){
+ if(paused)return;
+ player.inv=Math.max(0,player.inv-dt);player.dash=Math.max(0,player.dash-dt);
+ for(const k in active)active[k]=Math.max(0,active[k]-dt);
+ const accel=950*(1+upgrades.speed*.1),max=270*(1+upgrades.speed*.1);
+ if(keys["arrowleft"]||keys["a"])player.vx-=accel*dt;if(keys["arrowright"]||keys["d"])player.vx+=accel*dt;
+ if(keys["arrowup"]||keys["w"])player.vy-=accel*dt;if(keys["arrowdown"]||keys["s"])player.vy+=accel*dt;
+ player.vx*=Math.pow(.84,dt*60);player.vy*=Math.pow(.84,dt*60);
+ const m=Math.hypot(player.vx,player.vy);if(m>max){player.vx=player.vx/m*max;player.vy=player.vy/m*max}
+ player.x=Math.max(player.r,Math.min(W-player.r,player.x+player.vx*dt));player.y=Math.max(player.r,Math.min(H-player.r,player.y+player.vy*dt));
+ if(mouse.down)shoot();
+
+ spawnTimer-=dt;
+ if(!boss&&spawnTimer<=0){spawnEnemy();spawnTimer=Math.max(.28,1.15-wave*.045)}
+ if(waveKills>=12+wave*2&&!boss){wave++;waveKills=0;if(wave%5===0)spawnBoss();else toast("WAVE "+wave)}
+
+ bullets.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt});
+ bullets=bullets.filter(b=>b.x>-20&&b.x<W+20&&b.y>-20&&b.y<H+20);
+
+ enemies.forEach(e=>{
+  const slow=active.freeze>0?.35:1,dx=player.x-e.x,dy=player.y-e.y,mm=Math.hypot(dx,dy)||1;
+  e.x+=dx/mm*e.speed*slow*dt;e.y+=dy/mm*e.speed*slow*dt;
+  if(e.type==="shooter"){e.shot-=dt;if(e.shot<=0){enemyBullets.push({x:e.x,y:e.y,vx:dx/mm*160,vy:dy/mm*160,r:5});e.shot=1.5}}
+  if(dist(e,player)<e.r+player.r)hitPlayer(e.type==="tank"?25:15)
+ });
+ enemyBullets.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;if(Math.hypot(b.x-player.x,b.y-player.y)<b.r+player.r)hitPlayer(12)});
+ enemyBullets=enemyBullets.filter(b=>b.x>-30&&b.x<W+30&&b.y>-30&&b.y<H+30);
+
+ for(const b of bullets){
+  for(const e of enemies){
+   if(Math.hypot(b.x-e.x,b.y-e.y)<b.r+e.r){e.hp-=b.damage;b.deadBullet=true;burst(b.x,b.y,"#7c4dff",5);b.x=-999;break}
+  }
+  if(boss&&Math.hypot(b.x-boss.x,b.y-boss.y)<b.r+boss.r){boss.hp-=b.damage;b.x=-999}
+ }
+ bullets=bullets.filter(b=>b.x>-100);
+
+ enemies=enemies.filter(e=>{
+  if(e.hp<=0){
+   score+=100*combo;coins+=e.value;combo=Math.min(12,combo+1);waveKills++;drop(e.x,e.y);burst(e.x,e.y,"#ff3d6e",20);
+   missionProgress("kills");missionProgress("coins",e.value);beep(280,.05);return false
+  }return true
+ });
+
+ if(boss){
+  boss.y+=Math.min(1,(120-boss.y)*dt);boss.shot-=dt;
+  if(boss.shot<=0){
+   for(let i=0;i<12;i++){const a=i/12*Math.PI*2;enemyBullets.push({x:boss.x,y:boss.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170,r:6})}
+   boss.shot=Math.max(.5,1.4-wave*.03)
+  }
+  boss.x=W/2+Math.sin(performance.now()/700)*W*.28;
+  if(boss.hp<=0){score+=5000;coins+=200;bombs++;burst(boss.x,boss.y,"#ffd166",100);toast("BOSS DEFEATED +200 COINS");boss=null;waveKills=0}
+ }
+
+ powerups.forEach(p=>{
+  p.life-=dt;
+  if(active.magnet>0){const dx=player.x-p.x,dy=player.y-p.y,mm=Math.hypot(dx,dy)||1;p.x+=dx/mm*160*dt;p.y+=dy/mm*160*dt}
+  if(dist(p,player)<p.r+player.r){
+   if(p.type==="heal")player.hp=Math.min(player.maxhp,player.hp+35);else active[p.type]=8;
+   toast(p.type.toUpperCase()+" POWERUP");beep(1200,.1);p.life=-1
+  }
+ });
+ powerups=powerups.filter(p=>p.life>0);
+
+ particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.97;p.vy*=.97;p.life-=dt*1.8});
+ particles=particles.filter(p=>p.life>0);
+ score+=dt*8*combo;missionProgress("score",dt*8*combo);updateUI()
+}
+
+function draw(){
+ x.clearRect(0,0,W,H);
+ const g=x.createRadialGradient(player.x,player.y,20,player.x,player.y,260);g.addColorStop(0,"rgba(124,77,255,.16)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,H);
+ powerups.forEach(p=>{x.beginPath();x.arc(p.x,p.y,p.r+Math.sin(performance.now()/140)*2,0,7);x.fillStyle=p.type==="heal"?"#66ff9a":"#ffd166";x.shadowColor=x.fillStyle;x.shadowBlur=20;x.fill()});
+ enemies.forEach(e=>{x.beginPath();x.arc(e.x,e.y,e.r,0,7);x.fillStyle=e.type==="tank"?"#ff8a3d":e.type==="shooter"?"#ff3dca":"#ff3d6e";x.shadowColor=x.fillStyle;x.shadowBlur=16;x.fill()});
+ if(boss){x.beginPath();x.arc(boss.x,boss.y,boss.r,0,7);x.fillStyle="#ff244f";x.shadowColor="#ff244f";x.shadowBlur=35;x.fill();x.fillStyle="#fff";x.fillRect(boss.x-70,boss.y-boss.r-20,140,7);x.fillStyle="#ff244f";x.fillRect(boss.x-70,boss.y-boss.r-20,140*(boss.hp/boss.maxhp),7)}
+ enemyBullets.forEach(b=>{x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fillStyle="#ffd166";x.fill()});
+ bullets.forEach(b=>{x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fillStyle="#00e5ff";x.shadowColor="#00e5ff";x.shadowBlur=10;x.fill()});
+ particles.forEach(p=>{x.globalAlpha=p.life;x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fillStyle=p.col;x.fill()});x.globalAlpha=1;
+ x.globalAlpha=player.inv>0&&Math.sin(performance.now()/80)>0?.35:1;x.beginPath();x.arc(player.x,player.y,player.r,0,7);x.fillStyle="#fff";x.shadowColor=active.shield>0?"#66ff9a":"#7c4dff";x.shadowBlur=28;x.fill();x.globalAlpha=1;x.shadowBlur=0
+}
+function gameOver(){
+ running=false;const hs=Math.max(+localStorage.getItem("chaosHigh")||0,Math.floor(score));localStorage.setItem("chaosHigh",hs);
+ overlay.classList.remove("hidden");overlay.innerHTML=`<div><h1>GAME OVER</h1><p>Score: <b>${Math.floor(score)}</b><br>Wave: <b>${wave}</b><br>Coins: <b>${coins}</b></p><button id="again">SPILL IGJEN</button></div>`;
+ document.getElementById("again").onclick=start;updateUI()
+}
+function loop(now){
+ if(!running)return;const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(loop)
+}
+resize();updateUI();
+</script>
+</body>
+</html>
